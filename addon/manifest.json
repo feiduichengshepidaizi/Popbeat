@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "弹一下",
+  "version": "1.0.0",
+  "description": "让当前标签页里的视频跟着鼓点压扁、回弹。点一下开启，再点一下还原。",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "tabCapture", "offscreen"],
+  "background": { "service_worker": "worker.js" },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "action": {
+    "default_title": "弹一下 · 跟随当前视频",
+    "default_icon": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+Q" }
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'"
+  }
+}
