@@ -1,4 +1,4 @@
-弹一下 / Popbeat 1.2
+﻿弹一下 / Popbeat 1.3.0 · 吐舌团子
 在 Windows x64 和 .NET Framework 4.8 环境中编译。桌面版无需 NuGet、Node.js 或独立的 .NET SDK，浏览器扩展也无需构建依赖。
 
 从源码根目录运行 PowerShell 命令
@@ -14,6 +14,9 @@
     src\EdgeAudio.cs          Windows Core Audio 播放设备和 Edge 会话
     src\Popbeat.cs            控制面板、小窗和托盘
     src\Visuals.cs            预览及小窗绘制
+    src\Character.cs          角色立体网格、脚底固定和头发回弹
+    src\Placement.cs          小窗边界约束、跨屏位置和滚轮缩放
+    src\Blep.png              内嵌的透明角色贴图
     src\Mirror.cs             Windows DWM 视频区域显示与弹跳
     src\PlayerLocator.cs      从 Edge 辅助功能树读取播放器边界
     src\CropPicker.cs         带预览的手动框选、键盘微调
@@ -30,3 +33,21 @@
 该测试短暂显示桌面版，检查控制面板、模拟弹跳、窗口切换、最大化边框换算、自动识别、手动选区与断开回退。它会向当前测试目录写入界面图和提取的扩展副本。tests\Test.cs 可与 src\BounceEngine.cs 一起用 Framework 的 csc.exe 编译，覆盖合成节拍和静音。
 
 节拍检测的可选回归测试使用 Node.js。运行 node tests/check.cjs 和 node tests/worklet.cjs 可检查频谱、静音、合成鼓点和变速响应。桌面程序的运行与编译都不需要 Node.js。构建时会把 addon\meter.js 和 src\pulse.js 合并成同一个音频工作线程模块，内嵌到 EXE。
+
+无声演示和角色回归测试
+    .\src\Popbeat.exe --demo
+
+退出演示后，在源码根目录运行以下命令，检查 3 档尺寸下的轮廓和脚底位置，再以 130 BPM 向本机接口发送 8 个模拟拍点。
+    .\src\build.ps1 -OutputFile ..\check-character.exe -TestFile ..\tests\CharacterCheck.cs
+    .\check-character.exe
+
+专项检查
+在源码根目录运行下面的 PowerShell 命令。检查过程会短暂创建测试小窗，使用模拟拍点和临时窗口，不需要共享真实视频。
+    foreach ($name in 'PlacementCheck','SessionCheck','MirrorCheck','RenderCheck') {
+        .\src\build.ps1 -OutputFile "..\$name.exe" -TestFile "..\tests\$name.cs"
+        & ".\$name.exe"
+        if ($LASTEXITCODE -ne 0) { throw "$name failed" }
+    }
+
+PlacementCheck 覆盖负坐标工作区、屏幕边界和角色脚底位置。SessionCheck 模拟暂停、过期拍点、切换模式和重新连接，运行 .\SessionCheck.exe 45 可连续测试 45 轮。MirrorCheck 用临时窗口检查裁剪、DPI 和异步识别。RenderCheck 统计预览和小窗同时更新时每帧的托管内存分配量，结果不代表 GPU 的渲染时间或进程常驻内存。
+安装了 Node.js 时，可运行 node tests/tab-session.cjs 检查连接页互斥和排队延迟，运行 node tests/shifts.cjs 检查速度变化。
