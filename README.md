@@ -49,6 +49,10 @@ Windows 10 / 11 x64 · .NET Framework 4.8 · PowerShell
 
 [桌面程序](src/) 使用 C# 和 WPF，[浏览器扩展](addon/) 使用 JavaScript。两者共用 [节拍检测器](addon/meter.js)。编译无需安装第三方依赖。[构建与测试说明](构建说明.txt) · [测试用例](tests/)
 
+## 许可
+
+**免费开源，随便玩。** Popbeat 采用 [0BSD 许可证](LICENSE)，包括 v1.2.0 的源码和发布包。欢迎修改、再发布、商用或收费分发，无需署名，也不要求公开改动。播放的视频和音乐不在授权范围内。
+
 ## English
 
 **Popbeat makes a floating video bounce to the beat of a Microsoft Edge tab.** Choose a white block, a lime mascot, or the video itself.
@@ -58,3 +62,7 @@ Windows 10 / 11 x64 · .NET Framework 4.8 · PowerShell
 3. Leave the connection page open. Switch back to the video and choose **视频小窗**. Right-click the mini player and select **框选画面** to crop manually.
 
 Keep the player visible in its own Edge window. Drag to move, scroll to resize and double-click to reopen the controls. Close the connection page to stop sharing. Audio analysis runs locally. No microphone or extension is required for the desktop app.
+
+### License
+
+Popbeat is available under the [BSD Zero Clause License (0BSD)](LICENSE), including the v1.2.0 source and binaries. You can use, modify and redistribute it for free or for a fee, without attribution or publishing your changes. This license does not cover the media you play.
