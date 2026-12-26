@@ -33,6 +33,8 @@ public class Tests {
    timer.Tick+=delegate{
     try{switch(i++){
      case 0: Console.WriteLine("WPF {0} x {1}. Video windows available: {2}",p.panel.ActualWidth,p.panel.ActualHeight,Native.EdgeWindows().Count);
+       Check(p.style==3 && p.floating.IsVisible,"character on startup");
+       Img(p.panel,"DollPanel");Img(p.floating,"DollIdle");
        var guide=Guide.Make(p.panel);guide.ShowActivated=false;guide.Show();guide.UpdateLayout();Img(guide,"GuideTest");guide.Close();
        string root=Guide.Extract("ExtractTest");Check(root==Guide.Extract("ExtractTest"),"repeat extraction");
        Console.WriteLine("Packaged extension files: "+Directory.GetFiles(root).Length);
@@ -40,7 +42,7 @@ public class Tests {
      case 1: Check(p.mode==2,"demo");p.sense.Value=160; Img(p.panel,"PanelTest");Img(p.floating,"FloatingTest");Click(p,"Lime");break;
      case 2: Check(p.style==1,"lime");Img(p.panel,"LimeTest");Img(p.floating,"Lime2");Click(p,"Pause");break;
      case 3: Check(p.paused && p.engine.Motion==0,"pause");Click(p,"Mix");break;
-     case 4: Check(!p.paused&&p.mode==1,"resume");Click(p,"Plain");Click(p,"Edge");break;
+     case 4: Check(!p.paused&&p.mode==1,"resume");Click(p,"Character");Check(p.style==3,"restore character");Click(p,"Plain");Click(p,"Edge");break;
      case 5: Check(p.mode==0&&p.style==0,"restore");Click(p,"Hide");break;
      case 6: Check(!p.panel.IsVisible&&p.floating.IsVisible,"min");p.ShowPanel();break;
      case 7: Check(p.panel.IsVisible,"show");Img(p.panel,"PanelIdle");Console.WriteLine("Ready {0}, audio: {1}. Motion low {2}, high {3}",p.audio.Ready,p.audio.Error,min,max);
@@ -49,9 +51,14 @@ public class Tests {
        Check(!p.mirror.Apply(new Rect(0,0,2,2),false),"reject bounds");
        Check(p.mirror.Apply(new Rect(.1,.2,.8,.3),false),"manual crop");p.DrawFrame();break;
      case 9: Check(!p.mirror.Pending && !p.mirror.Automatic && p.mirror.Ratio>1.5,"manual ratio");Img(p.panel,"VideoTest");
+       var box=p.mirror.Crop;
+       Click(p,"Mirror");p.ConnectVideo(new WindowInteropHelper(p.panel).Handle);
+       Check(!p.mirror.Pending && !p.mirror.Automatic && p.mirror.Crop==box,"repeat selection lost crop");
        Console.WriteLine("DWM {0} ratio {1} {2}x{3}",p.mirror.IsVisible,p.mirror.Ratio,p.mirror.Width,p.mirror.Height);
        Click(p,"AutoCrop");Check(p.mirror.Automatic&&p.mirror.Pending,"return to auto");p.panel.Hide();break;
-     case 13: Check(p.style==0&&p.floating.IsVisible,"closed source fallback");timer.Stop();p.Dispose();a.Shutdown(0);Console.WriteLine("PASS");break;
+     case 13: Check(p.style==0&&p.floating.IsVisible,"closed source fallback");Click(p,"Character");break;
+     case 14: Check(p.style==3 && p.floating.IsVisible,"restore after mirror");
+       timer.Stop();p.Dispose();a.Shutdown(0);Console.WriteLine("PASS");break;
     }}catch(Exception ex){Console.WriteLine(ex);timer.Stop();p.Dispose();a.Shutdown(1);}
    };sample.Start();timer.Start();return a.Run();
   }catch(Exception ex){Console.WriteLine(ex);return 2;}

@@ -34,3 +34,4 @@ for(let fs of [44100,48000,96000])for(let bpm of [80,90,115,120,130,145,160,185,
  if(result){pass++;lo=Math.min(result[0],lo);hi=Math.max(result[1],hi);}
 }
 console.log({tests,pass,lo,hi});
+assert.equal(pass,tests,"audio worklet regression");
