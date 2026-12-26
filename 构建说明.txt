@@ -1,0 +1,32 @@
+弹一下 / Popbeat 1.2
+在 Windows x64 和 .NET Framework 4.8 环境中编译。桌面版无需 NuGet、Node.js 或独立的 .NET SDK，浏览器扩展也无需构建依赖。
+
+从源码根目录运行 PowerShell 命令
+    .\src\build.ps1
+
+结果是 src\Popbeat.exe。源文件、图标和 XAML 位于 src 目录，addon 整个扩展文件夹随程序打包。程序只在用户点击「打开扩展文件夹」时将扩展解出到本机。也可以直接在 Edge 中加载 addon 文件夹。
+
+关键文件
+    src\TabReceiver.cs       随机本机端口、同源页面与节拍接收
+    src\tab.html、tab.js     用户选择 Edge 标签页和共享音频
+    src\pulse.js             音频工作线程，每次分析 2048 个采样
+    src\BounceEngine.cs       单路峰值检测、压扁和拉伸曲线
+    src\EdgeAudio.cs          Windows Core Audio 播放设备和 Edge 会话
+    src\Popbeat.cs            控制面板、小窗和托盘
+    src\Visuals.cs            预览及小窗绘制
+    src\Mirror.cs             Windows DWM 视频区域显示与弹跳
+    src\PlayerLocator.cs      从 Edge 辅助功能树读取播放器边界
+    src\CropPicker.cs         带预览的手动框选、键盘微调
+    src\Guide.cs              扩展释放和使用指南
+    addon\worker.js           按需启动当前标签页音频
+    addon\listen.js           本地音频分析和声音直通
+    addon\meter.js            频带能量变化检测
+    addon\video.js            播放器筛选、回弹和恢复
+
+可选测试
+    .\src\build.ps1 -OutputFile ..\check.exe -TestFile ..\tests\TestMain.cs
+    .\check.exe
+
+该测试短暂显示桌面版，检查控制面板、模拟弹跳、窗口切换、最大化边框换算、自动识别、手动选区与断开回退。它会向当前测试目录写入界面图和提取的扩展副本。tests\Test.cs 可与 src\BounceEngine.cs 一起用 Framework 的 csc.exe 编译，覆盖合成节拍和静音。
+
+节拍检测的可选回归测试使用 Node.js。运行 node tests/check.cjs 和 node tests/worklet.cjs 可检查频谱、静音、合成鼓点和变速响应。桌面程序的运行与编译都不需要 Node.js。构建时会把 addon\meter.js 和 src\pulse.js 合并成同一个音频工作线程模块，内嵌到 EXE。
