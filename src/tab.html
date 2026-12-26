@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>弹一下 · 连接 Edge 标签页</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23c3fa76' width='40' height='40' rx='12'/%3E%3Cpath d='M14 14v6m12-6v6m-9 5q3 4 6 0' fill='none' stroke='%23181b20' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--leaf:#c3fa76;--muted:#adb3be}
+body{margin:0;background:#111317;color:#f5f7fa;font:15px/1.7 'Segoe UI','Microsoft YaHei UI',sans-serif;min-height:100vh;display:grid;place-items:center}
+main{margin:6vh auto;width:min(884px,92vw)}
+header,footer,section,.identity,.metrics{display:flex;align-items:center}
+header,footer{justify-content:space-between}
+header{margin:0 3px 20px;font-size:19px;font-weight:700}
+.identity{gap:10px}
+small{font:14px 'Segoe UI',sans-serif;color:#939ba6}
+#badge{font-size:13px;font-weight:500;color:#bec4ce;display:flex;align-items:center;gap:9px}
+#badge:before{content:"";width:8px;height:8px;border-radius:50%;background:#c3c9d1}
+body.live #badge:before{background:var(--leaf);box-shadow:0 0 10px #c3fa7655}
+section{background:#1b1e23;border:1px solid #373b43;border-radius:24px;overflow:hidden;align-items:stretch}
+article{flex:1;padding:40px 36px 36px}
+h1{font-size:29px;line-height:1.35;margin:0 0 19px;letter-spacing:.1px}
+ol{list-style:none;margin:0 0 26px;padding:0;counter-reset:step;color:#c4c9d1}
+li{counter-increment:step;padding-left:32px;position:relative;margin:0 0 12px}
+li:before{content:counter(step);display:grid;place-items:center;position:absolute;left:0;top:2px;width:22px;height:22px;font-size:12px;font-weight:600;border-radius:50%;color:var(--leaf);background:#30392b}
+b{font-weight:600;color:#f8f9fb}
+button{display:block;min-height:49px;border:0;width:100%;padding:0 18px;font:600 16px 'Microsoft YaHei UI',sans-serif;color:#151912;background:var(--leaf);border-radius:12px;cursor:pointer;transition:background .15s}
+button:hover{background:#d3ff96}button:disabled{cursor:wait;opacity:.62}
+button:focus-visible{outline:2px solid white;outline-offset:4px}
+#note{font-size:13px;color:var(--muted);margin:14px 0 0;min-height:44px}
+#note.warn{color:#ffc38c}
+aside{width:42%;background:radial-gradient(ellipse 70% 66% at 50% 34%,#304334,#20262a);border-left:1px solid #383d40;position:relative;display:flex;flex-direction:column;justify-content:center;padding:25px;isolation:isolate}
+aside:before{content:"";position:absolute;inset:0 0 25% 0;z-index:-1;background:radial-gradient(circle,#ffffff1f 1px,transparent 1px) center / 19px 19px;mask-image:linear-gradient(transparent,black 20% 70%,transparent)}
+.figure{height:194px;display:grid;justify-items:center;position:relative;padding-top:12px}
+#mascot{transform-origin:50% 0%;will-change:transform;filter:drop-shadow(0 9px 9px #0002)}
+.figure:before{content:'';width:125px;height:11px;bottom:10px;position:absolute;border-radius:50%;background:#10160f55;filter:blur(1.5px)}
+.spark{position:absolute;width:23px;left:14%;top:27%;color:var(--leaf)}.r{top:48%;left:auto;right:13%;width:15px}
+.metrics{justify-content:space-evenly;background:#15191ccc;border-radius:13px;padding:14px 0;margin-top:15px;text-align:center;gap:0}
+.metrics>div{flex:1}.metrics>div+div{border-left:1px solid #3d4545}
+.metrics strong{font:600 25px 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;display:block;color:var(--leaf);line-height:1.25}
+.metrics label{font-size:12px;color:#b1b9be}
+#bar{display:flex;gap:4px;height:30px;align-items:center;justify-content:center;margin:6px 0}
+#bar i{width:4px;background:#66716d;height:4px;border-radius:4px;transition:height .085s}
+footer{color:#9ba3af;font-size:13px;gap:14px;margin:15px 3px 0;flex-wrap:wrap}
+body.live button{background:#323942;color:white}
+body.live button:hover{background:#3c434c}
+@media(max-width:720px){main{width:min(94vw,475px);margin:25px auto}section{display:block}aside{width:100%;border:0;padding:10px 23px 20px}article{padding:24px 22px 18px}.figure{display:none}h1{font-size:25px}.metrics{margin:4px auto;width:100%}footer{gap:3px}}
+</style>
+<main>
+<header><div class="identity"><svg width="35" height="35" viewBox="0 0 40 40"><g transform="rotate(-9 20 20)"><rect fill="#c3fa76" x="3" y="4" width="34" height="32" rx="10"/><path d="M14 14v5m12-5v5m-9 5q3 4 6 0" fill="none" stroke="#181b20" stroke-width="3.4" stroke-linecap="round"/></g></svg>弹一下 <small>Popbeat</small></div><span id="badge" role="status">等待连接</span></header>
+<section>
+<article>
+<h1 id="title">让小窗跟着视频弹</h1>
+<ol id="steps">
+ <li>点击下方按钮，选择 <b>Microsoft Edge 标签页</b>。</li>
+ <li>选择视频页，勾选 <b>共享标签页音频</b>，点「共享」。</li>
+ <li>保留这个页面，切回视频就能看小窗跟拍。</li>
+</ol>
+<ol id="connected" hidden>
+ <li>回到视频标签页。<b>保留本页</b>，可以在后台运行。</li>
+ <li>尝试暂停和继续播放，观察桌面小窗是否跟停、跟跳。</li>
+ <li>要更换视频页，先停止共享，再重新选择。</li>
+</ol>
+<button id="start">选择视频标签页</button>
+<p id="note" role="status">Edge 会弹出共享选择框。连接后立即关闭视频轨，只在本机分析标签页的声音。</p>
+</article>
+<aside>
+ <div class="figure">
+  <svg class="spark" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0Q12 12 24 12Q12 12 12 24Q12 12 0 12Q12 12 12 0"/></svg>
+  <svg class="spark r" viewBox="0 0 24 24"><path fill="currentColor" d="M12 0Q12 12 24 12Q12 12 12 24Q12 12 0 12Q12 12 12 0"/></svg>
+  <svg id="mascot" width="118" height="127" viewBox="0 0 118 127"><defs><linearGradient id="paint" x2="0" y2="1"><stop stop-color="#d4ff88"/><stop offset="1" stop-color="#aeef66"/></linearGradient></defs>
+   <rect x="1" y="1" width="116" height="125" rx="32" stroke="#e6ffba" fill="url(#paint)"/>
+   <g fill="#1a211b"><ellipse cx="39" cy="56" rx="6" ry="11"/><ellipse cx="79" cy="56" rx="6" ry="11"/></g>
+   <path d="M49 69Q59 84 69 69" fill="none" stroke="#1a211b" stroke-width="4" stroke-linecap="round"/>
+   <g fill="#ffad87"><ellipse cx="25" cy="70" rx="7" ry="4"/><ellipse cx="93" cy="70" rx="7" ry="4"/></g>
+  </svg>
+ </div>
+ <div id="bar"></div>
+ <div class="metrics"><div><strong id="tempo">—</strong><label>估计速度 · BPM</label></div><div><strong id="count">0</strong><label>检测到的拍点</label></div></div>
+</aside>
+</section>
+<footer><span>仅本机处理 · 不用麦克风 · 不保存音视频</span><span>关闭此页即可断开</span></footer>
+</main>
+<script src="meter.js"></script><script src="tab.js"></script>
+</html>

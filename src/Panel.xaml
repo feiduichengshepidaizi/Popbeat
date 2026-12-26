@@ -1,0 +1,134 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" Background="Transparent" AllowsTransparency="True" ResizeMode="NoResize" Title="弹一下 · Popbeat"
+        SizeToContent="WidthAndHeight" FontFamily="Microsoft YaHei UI" Foreground="#F2F4F6" TextOptions.TextFormattingMode="Display"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+ <Window.Resources>
+   <Style TargetType="Button">
+    <Setter Property="Foreground" Value="#C1C7CC"/><Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="14"/>
+    <Setter Property="Padding" Value="4,0"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+      <Border x:Name="Bg" CornerRadius="9" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bg" Property="BorderBrush" Value="#779AA1A8"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bg" Property="BorderBrush" Value="#B5CBEB"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bg" Property="Opacity" Value="0.65"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bg" Property="Opacity" Value="0.42"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
+   <Style x:Key="Label" TargetType="TextBlock">
+     <Setter Property="FontWeight" Value="DemiBold"/><Setter Property="FontSize" Value="14"/><Setter Property="VerticalAlignment" Value="Center"/>
+   </Style>
+   <Style x:Key="Num" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="Segoe UI"/><Setter Property="FontSize" Value="14"/><Setter Property="Foreground" Value="#C3FA76"/>
+    <Setter Property="HorizontalAlignment" Value="Right"/><Setter Property="VerticalAlignment" Value="Center"/>
+   </Style>
+   <Style x:Key="QuietRepeat" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Grid Background="Transparent">
+      <Border Height="5" VerticalAlignment="Center" CornerRadius="2.5" Background="{TemplateBinding Background}"/>
+    </Grid></ControlTemplate></Setter.Value></Setter>
+   </Style>
+   <Style TargetType="Slider">
+    <Setter Property="IsMoveToPointEnabled" Value="True"/><Setter Property="Height" Value="30"/>
+    <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Cursor" Value="Hand"/><Setter Property="SmallChange" Value="1"/>
+    <Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="TickFrequency" Value="1"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Slider">
+     <Grid Background="Transparent"><Border VerticalAlignment="Center" Height="5" CornerRadius="2.5" Background="#383C43"/>
+      <Track x:Name="PART_Track" Height="26" VerticalAlignment="Center">
+       <Track.DecreaseRepeatButton><RepeatButton Style="{StaticResource QuietRepeat}" Background="#B6EB72" Command="Slider.DecreaseLarge"/></Track.DecreaseRepeatButton>
+       <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb">
+         <Grid Width="18" Height="22" Background="Transparent">
+          <Ellipse Width="16" Height="16" Fill="#C3FA76" Stroke="#192017" StrokeThickness="1.5"/>
+         </Grid>
+       </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+       <Track.IncreaseRepeatButton><RepeatButton Style="{StaticResource QuietRepeat}" Background="#383C43" Command="Slider.IncreaseLarge"/></Track.IncreaseRepeatButton>
+      </Track>
+     </Grid>
+    </ControlTemplate></Setter.Value></Setter>
+   </Style>
+ </Window.Resources>
+ <Border Name="RootBox" Width="420" Background="#181A1F" CornerRadius="20" BorderBrush="#3A3E46" BorderThickness="1" Padding="20,0,20,16">
+ <StackPanel>
+  <Grid Name="Header" Height="64" Background="Transparent">
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Image Name="Brand" Width="36" Height="36" Margin="-3,0,5,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+    <TextBlock FontSize="20" FontWeight="Bold" VerticalAlignment="Center">弹一下</TextBlock>
+    <TextBlock FontSize="13" FontFamily="Segoe UI Semibold" Foreground="#8C939F" VerticalAlignment="Center" Margin="9,4,0,0">Popbeat</TextBlock>
+   </StackPanel>
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-6,0">
+    <Button Width="82" Height="30" Name="Addon" FontSize="12" Margin="0,0,6,0" Foreground="#C3FA76" Background="#283026" Content="Edge 扩展" ToolTip="让网页里的视频画面跟着节奏弹跳"/>
+    <Button Width="32" Height="32" Name="Minimize" ToolTip="最小化到任务栏" AutomationProperties.Name="最小化"><Path Stroke="#B3BAC5" StrokeThickness="1.45" Data="M0 6 L12 6" VerticalAlignment="Center"/></Button>
+    <Button Width="32" Height="32" Name="Exit" ToolTip="退出弹一下" AutomationProperties.Name="退出"><Path Stroke="#B3BAC5" StrokeThickness="1.45" Data="M0 0 L11 11 M11 0 L0 11"/></Button>
+   </StackPanel>
+  </Grid>
+  <Border Height="175" CornerRadius="15" BorderBrush="#333740" BorderThickness="1">
+    <Border.Background><RadialGradientBrush Center="0.5,0.50" GradientOrigin="0.5,0.5" RadiusX=".66" RadiusY=".88">
+     <GradientStop Color="#2B3431" Offset="0"/><GradientStop Color="#202328" Offset=".88"/>
+    </RadialGradientBrush></Border.Background>
+    <Grid Cursor="Hand" Name="Stage" Background="Transparent" ToolTip="点一下，试试回弹">
+     <Grid Name="Preview" IsHitTestVisible="False"/>
+     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,12">
+      <Ellipse Name="Lamp" Width="7" Height="7" Fill="#C3FA76" Margin="0,1,7,0"/>
+      <TextBlock Name="Status" Foreground="#D6DBE1" FontSize="12">等待 Edge 播放</TextBlock>
+     </StackPanel>
+     <TextBlock Name="TapTip" Text="点击试弹" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="14,12" Foreground="#A4ABB5" FontSize="12"/>
+    </Grid>
+  </Border>
+  <Grid Margin="0,13,0,7" Height="28">
+    <TextBlock Style="{StaticResource Label}">声音来源</TextBlock>
+    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+      <TextBlock Name="SourceNote" FontSize="12" Foreground="#A5ACB7" VerticalAlignment="Center"/>
+      <Button Name="ConnectTab" Margin="8,0,0,0" Padding="9,0" Foreground="#17201A" Background="#C3FA76" FontSize="12" FontWeight="Bold" Content="选择标签页" ToolTip="打开本机连接页，选择 Edge 中的视频标签页并勾选共享音频"/>
+    </StackPanel>
+  </Grid>
+  <Border Padding="4" Background="#101216" CornerRadius="12" Height="46"><UniformGrid Rows="1" Columns="4">
+    <Button Name="Tab" Content="Edge 单页" ToolTip="在 Edge 的共享选择框中只选正在播放的标签页，接收实时鼓点"/>
+    <Button Name="Edge" Content="Edge 全部" ToolTip="通过 Windows 跟随 Edge 所有发声标签页的合并音量"/>
+    <Button Name="Mix" Content="系统声音" ToolTip="跟随电脑播放的声音，可用于其他浏览器"/>
+    <Button Name="Demo" Content="节拍演示" ToolTip="不用播放声音，以固定速度试弹"/>
+  </UniformGrid></Border>
+  <Grid Margin="0,17,0,9">
+   <TextBlock Style="{StaticResource Label}">小窗外观</TextBlock>
+   <StackPanel Name="CropTools" Orientation="Horizontal" HorizontalAlignment="Right" Visibility="Collapsed">
+    <Button Name="AutoCrop" FontSize="12" Content="自动识别" ToolTip="重新定位播放器，随网页位置变化更新"/>
+    <Button Name="PickCrop" FontSize="12" Margin="8,0" Foreground="#C3FA76" Content="框选画面" ToolTip="拖动选框，只保留想看的部分"/>
+    <Button Name="Choose" FontSize="12" Content="更换窗口  ›"/>
+   </StackPanel>
+   <TextBlock Name="SizeNote" HorizontalAlignment="Right" Foreground="#A5ACB7" FontSize="12" VerticalAlignment="Center"/>
+  </Grid>
+  <Border Background="#101216" Padding="4" Height="46" CornerRadius="12"><UniformGrid Columns="3" Rows="1">
+   <Button Name="Plain" ToolTip="复现视频里的白色圆角小窗"><StackPanel Orientation="Horizontal">
+    <Rectangle Width="13" Height="15" RadiusX="2" RadiusY="2" Fill="#F9FAFF" Stroke="#B3BCCB" Margin="0,0,7,0"/>
+    <TextBlock>原版白块</TextBlock>
+   </StackPanel></Button>
+   <Button Name="Lime" Content="青柠团子"/>
+   <Button Name="Mirror" Content="视频小窗" ToolTip="保留 Edge 播放器画面，可右键重新框选"/>
+  </UniformGrid></Border>
+  <Grid Margin="0,15,0,0">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition/><ColumnDefinition Width="77"/></Grid.ColumnDefinitions>
+   <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition Height="40"/></Grid.RowDefinitions>
+   <TextBlock Style="{StaticResource Label}" Text="弹跳幅度"/>
+   <Slider Grid.Column="1" Name="Strength" Minimum="10" Maximum="135" Value="90" AutomationProperties.Name="弹跳幅度"/>
+   <TextBlock Grid.Column="2" Name="Val1" Style="{StaticResource Num}"/>
+   <TextBlock Grid.Row="1" Name="SenseName" Style="{StaticResource Label}" Text="灵敏度"/>
+   <Slider Grid.Row="1" Grid.Column="1" Name="Sense" Minimum="0" Maximum="100" Value="56" AutomationProperties.Name="灵敏度或演示速度"/>
+   <TextBlock Grid.Row="1" Grid.Column="2" Name="Val2" Style="{StaticResource Num}"/>
+  </Grid>
+  <Grid Margin="0,15,0,0" Height="46">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="122"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <Button Name="Pause" Background="#2B2E36" Foreground="#E8EAF1" FontWeight="DemiBold"><StackPanel Orientation="Horizontal">
+    <Path Name="PauseMark" Data="M0 0 H3 V12 H0 Z M7 0 H10 V12 H7 Z" Fill="#E8EAF1" VerticalAlignment="Center" Margin="0,0,9,0"/>
+    <TextBlock Name="PauseText" Text="暂停"/>
+   </StackPanel></Button>
+   <Button Grid.Column="2" Name="Hide" Background="#C3FA76" Foreground="#171A16" FontWeight="Bold" FontSize="15" ToolTip="收起面板，保留桌面小窗"><StackPanel Orientation="Horizontal">
+    <Path Data="M1 1 L16 1 L16 13 L1 13 Z M9 7 L16 7 L16 13 L9 13 Z" Stroke="#171A16" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,10,0"/>
+    <TextBlock Text="只留小窗"/>
+   </StackPanel></Button>
+  </Grid>
+  <TextBlock Name="Footer" HorizontalAlignment="Center" FontSize="12" Margin="0,14,0,0" Foreground="#9CA3AD" Text="拖动小窗移位    ·    滚轮缩放    ·    双击小窗返回面板"/>
+ </StackPanel>
+ </Border>
+</Window>
