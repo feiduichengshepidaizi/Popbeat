@@ -18,10 +18,14 @@ function paint(value) {
 function end(s,why,warn=false) {
   if (!s || live!==s) return;
   live=null;
+  s.unlock?.();
   s.stream?.getTracks().forEach(t=>t.stop());
   s.node?.disconnect();s.src?.disconnect();
   if(s.ctx) s.ctx.close().catch(()=>{});
-  if(s.sending) navigator.sendBeacon("event",[++seq,Date.now(),0,0,0,0].join(","));
+  if(s.sending) {
+    // During page teardown Edge can reject a beacon. The host also expires idle sessions.
+    try { navigator.sendBeacon("event",[++seq,Date.now(),0,0,0,0].join(",")); } catch {}
+  }
   previousAnimation?.cancel();paint(0);
   document.body.classList.remove("live");
   el("steps").hidden=false;el("connected").hidden=true;
@@ -30,11 +34,23 @@ function end(s,why,warn=false) {
   el("title").textContent="让小窗跟着视频弹";
   message(warn?"未连接":"已断开",why,warn);
 }
-async function send(s,d) {
+// Multiple connection pages for this desktop instance share one loopback origin.
+// Hold the lock until end(). Never queue a second stream to take over later.
+function claim(s) {
+  return new Promise((ready,fail)=>{
+    navigator.locks.request("popbeat-audio",{ifAvailable:true},lock=>{
+      if(!lock || s!==live){ready(false);return;}
+      const held=new Promise(release=>{s.unlock=release;});
+      ready(true);
+      return held;
+    }).catch(fail);
+  });
+}
+async function send(s,d,queued) {
   if(s!==live)return;
   let num=++seq;
   try{
-    const resp=await fetch("event",{method:"POST",body:[num,Date.now(),d.force.toFixed(4),d.level.toFixed(4),Math.round(d.bpm),1].join(","),cache:"no-store",signal:AbortSignal.timeout(1600)});
+    const resp=await fetch("event",{method:"POST",body:[num,Date.now(),d.force.toFixed(4),d.level.toFixed(4),Math.round(d.bpm),1,queued].join(","),cache:"no-store",signal:AbortSignal.timeout(1600)});
     if(!resp.ok) throw Error("offline");
     const value=Number(await resp.text());
     if(s!==live || num<=s.reply)return;
@@ -50,9 +66,10 @@ async function send(s,d) {
 function receive(s,d){
   if(s!==live)return;
   // A suspended renderer must not replay stale beats when the tab becomes visible again.
-  if(s.ctx.currentTime*1000-d.t>180)return;
+  const queued=Math.max(0,s.ctx.currentTime*1000-d.t);
+  if(!Number.isFinite(queued) || queued>180)return;
   s.sending=true;
-  send(s,d);
+  send(s,d,Math.round(queued));
   if(d.level>.002)s.last=d.t;
   const audible=d.t-s.last<800;
   if(d.force>0) {
@@ -102,6 +119,11 @@ async function start(){
     const track=stream.getAudioTracks()[0];
     if(!track || track.readyState!=="live"){end(s,"没有取得标签页声音。请重选视频页并勾选「共享标签页音频」。",true);return;}
     track.addEventListener("ended",()=>end(s,"共享已经结束。要继续跟拍，请重新选择标签页。"));
+    // Request sharing directly from the user gesture, then arbitrate valid streams.
+    if(navigator.locks?.request && !await claim(s)){
+      end(s,"已有连接页在跟拍。请先在原来的连接页停止共享，再选择其他视频。",true);return;
+    }
+    if(s!==live)return;
     // A silent output keeps the metering graph independent of Windows speakers.
     await Promise.race([Promise.all([ctx.audioWorklet.addModule("pulse.js"),ctx.resume()]),
       new Promise((_,fail)=>setTimeout(()=>fail(Error("timeout")),5000))]);

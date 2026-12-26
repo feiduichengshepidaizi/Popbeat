@@ -75,10 +75,12 @@ namespace Popbeat {
   // Page reloads reset the counter, so sort by wall time before sequence.
   bool Submit(string body) {
    string[] parts=body.Split(',');
-   if(parts.Length!=6 || (parts[5]!="0"&&parts[5]!="1"))return false;
+   if((parts.Length!=6 && parts.Length!=7) || (parts[5]!="0"&&parts[5]!="1"))return false;
    const NumberStyles integer=NumberStyles.None;
    var inv=CultureInfo.InvariantCulture;
    long seq,stamp;
+   int queued=0;
+   if(parts.Length==7 && (!int.TryParse(parts[6],integer,inv,out queued)||queued>180))return false;
    double force,level,bpm;
    if(!long.TryParse(parts[0],integer,inv,out seq)||
       !long.TryParse(parts[1],integer,inv,out stamp)||
@@ -95,7 +97,9 @@ namespace Popbeat {
     lastStamp=stamp;
     lastSeq=seq;
     var handler=Sample;
-    if(handler!=null)handler(stamp,active?force:0,active?level:0,active?bpm:0,active);
+    // Keep ordering on the send clock. Only beat timing includes time spent
+    // waiting for Edge to deliver an AudioWorklet message to the page.
+    if(handler!=null)handler(stamp-queued,active?force:0,active?level:0,active?bpm:0,active);
    }
    return true;
   }

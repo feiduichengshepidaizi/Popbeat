@@ -56,7 +56,7 @@
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
     <Image Name="Brand" Width="36" Height="36" Margin="-3,0,5,0" RenderOptions.BitmapScalingMode="HighQuality"/>
     <TextBlock FontSize="20" FontWeight="Bold" VerticalAlignment="Center">弹一下</TextBlock>
-    <TextBlock FontSize="13" FontFamily="Segoe UI Semibold" Foreground="#8C939F" VerticalAlignment="Center" Margin="9,4,0,0">Popbeat</TextBlock>
+    <TextBlock FontSize="13" FontFamily="Segoe UI Semibold" Foreground="#8C939F" VerticalAlignment="Center" Margin="9,4,0,0" ToolTip="Popbeat 1.3.0 · 吐舌团子">Popbeat</TextBlock>
    </StackPanel>
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-6,0">
     <Button Width="82" Height="30" Name="Addon" FontSize="12" Margin="0,0,6,0" Foreground="#C3FA76" Background="#283026" Content="Edge 扩展" ToolTip="让网页里的视频画面跟着节奏弹跳"/>
@@ -99,13 +99,14 @@
    </StackPanel>
    <TextBlock Name="SizeNote" HorizontalAlignment="Right" Foreground="#A5ACB7" FontSize="12" VerticalAlignment="Center"/>
   </Grid>
-  <Border Background="#101216" Padding="4" Height="46" CornerRadius="12"><UniformGrid Columns="3" Rows="1">
+  <Border Background="#101216" Padding="4" Height="46" CornerRadius="12"><UniformGrid Columns="4" Rows="1">
    <Button Name="Plain" ToolTip="复现视频里的白色圆角小窗"><StackPanel Orientation="Horizontal">
-    <Rectangle Width="13" Height="15" RadiusX="2" RadiusY="2" Fill="#F9FAFF" Stroke="#B3BCCB" Margin="0,0,7,0"/>
+    <Rectangle Width="11" Height="13" RadiusX="2" RadiusY="2" Fill="#F9FAFF" Stroke="#B3BCCB" Margin="0,0,5,0"/>
     <TextBlock>原版白块</TextBlock>
    </StackPanel></Button>
    <Button Name="Lime" Content="青柠团子"/>
    <Button Name="Mirror" Content="视频小窗" ToolTip="保留 Edge 播放器画面，可右键重新框选"/>
+   <Button Name="Character" Content="吐舌团子" ToolTip="脚底站稳，跟着鼓点压扁、回弹"/>
   </UniformGrid></Border>
   <Grid Margin="0,15,0,0">
    <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition/><ColumnDefinition Width="77"/></Grid.ColumnDefinitions>

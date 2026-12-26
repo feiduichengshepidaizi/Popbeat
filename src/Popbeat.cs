@@ -17,7 +17,7 @@ using Shapes=System.Windows.Shapes;
 
 [assembly:AssemblyTitle("弹一下 · Popbeat")]
 [assembly:AssemblyDescription("桌面悬浮窗跟随 Edge 或系统声音弹跳")]
-[assembly:AssemblyVersion("1.2.0.0")]
+[assembly:AssemblyVersion("1.3.0.1")]
 
 namespace Popbeat {
 internal sealed class Pop : IDisposable {
@@ -27,16 +27,15 @@ internal sealed class Pop : IDisposable {
  internal readonly Jelly preview=new Jelly(true);
  internal readonly BounceEngine engine=new BounceEngine();
  internal EdgeAudio audio;
- internal int mode=3,style;
+ internal int mode=3,style=3;
  internal TabReceiver tab;
  internal int tabHits,tabDrawn,tabDropped;
- internal double measured,level,averageLag,lastPacket=-10,waitingForce;
+ internal double measured,level,averageLag,lastPacket=-10;
  internal bool tabLive;
- long triggerStamp;
  internal bool paused;
  internal double side=180,mid,top;
  internal Slider strength,sense;
- int bpm=153,sensitivity=56;
+ int bpm=130,sensitivity=56;
  bool changing,testing,disposing,grabbed,dragged,hasStarted;
  double last,lastCheck,lastLoud=-10,dpi,startLeft,startTop,lastUi,notifyUntil;
  System.Drawing.Point startCursor;
@@ -61,7 +60,7 @@ internal sealed class Pop : IDisposable {
   using(var st=Asset("brand")){im.StreamSource=st; im.CacheOption=BitmapCacheOption.OnLoad; im.EndInit();}
   im.Freeze();panel.Icon=im;Find<Image>("Brand").Source=im;
   Application.Current.MainWindow=panel;
-  floating=new Floater();mirror=new MirrorWindow();
+  floating=new Floater(preview.Rig);mirror=new MirrorWindow();
   Hook(floating);Hook(mirror);
   Find<Grid>("Preview").Children.Add(preview);
   var header=Find<Grid>("Header");
@@ -81,11 +80,14 @@ internal sealed class Pop : IDisposable {
   B("ConnectTab").Click+=delegate{OpenTab();};
   sources=new[]{B("Edge"),B("Mix"),B("Demo"),B("Tab")};
   B("Tab").Click+=delegate{SetMode(3);if(!tabLive)OpenTab();};
-  skins=new[]{B("Plain"),B("Lime"),B("Mirror")};
-  for(int i=0;i<3;i++){
+  skins=new[]{B("Plain"),B("Lime"),B("Mirror"),B("Character")};
+  for(int i=0;i<sources.Length-1;i++){
    int index=i;
    sources[i].Click+=delegate{SetMode(index);};
-   skins[i].Click+=delegate{if(index==2)SelectEdge(skins[2]);else SetStyle(index);};
+  }
+  for(int i=0;i<skins.Length;i++){
+   int index=i;
+   skins[i].Click+=delegate{if(index==style)return;if(index==2)SelectEdge(skins[2]);else SetStyle(index);};
   }
   strength=Find<Slider>("Strength");sense=Find<Slider>("Sense");
   strength.ValueChanged+=delegate{SliderText();};
@@ -104,12 +106,12 @@ internal sealed class Pop : IDisposable {
   panel.Top=work.Top+Math.Max(0,(work.Height-panel.ActualHeight)/2);
   PlaceDefault();
   if(!test)CreateTray();
-  audio=new EdgeAudio();
+  audio=new EdgeAudio(mode<2);
   tab=new TabReceiver();tab.Sensitivity=sensitivity;
   tab.Sample+=ReceiveTab;
   watch.Start();
-  clock=new DispatcherTimer(DispatcherPriority.Render){Interval=TimeSpan.FromMilliseconds(15)};
-  clock.Tick+=Frame;clock.Start();
+  clock=new DispatcherTimer(DispatcherPriority.Render);
+  clock.Tick+=Frame;Schedule();clock.Start();
   hasStarted=true;
   DrawFrame();floating.Show();
   UpdateStatus();
@@ -117,9 +119,13 @@ internal sealed class Pop : IDisposable {
  static double Limit(double v,double lo,double hi) {return Math.Max(lo,Math.Min(hi,v));}
  void LoadPrefs(){
   try{
-   string[] p=File.ReadAllLines(prefs);if(p.Length!=6)return;
+   if(!File.Exists(prefs))return;
+   string[] p=File.ReadAllLines(prefs);
+   if(p.Length!=6)return;
    var v=Array.ConvertAll(p,Int32.Parse);
-   mode=v[0]==1?1:3;style=v[1]==1?1:0;
+   mode=v[0]==1?1:3;
+   // Keep saved skins across upgrades. A video source requires a fresh window choice.
+   if(v[1]==0 || v[1]==1 || v[1]==3)style=v[1];
    strength.Value=Limit(v[2],10,135);sensitivity=(int)Limit(v[3],0,100);
    bpm=(int)Limit(v[4],60,210);side=Limit(v[5],72,440);
   }catch(Exception){}
@@ -132,24 +138,22 @@ internal sealed class Pop : IDisposable {
  }
  internal void PlaceDefault(){
   var wa=SystemParameters.WorkArea;
-  side=Math.Min(side,Math.Min(wa.Height/2.1,wa.Width/3.5));
-  double safe=style==2?.98:.61;
+  double safe=style==2?.98:style==3?.63:.61;
   top=wa.Top+Math.Max(48,wa.Height*.18);
   mid=wa.Right-48-side*safe;
   if(mid-side*safe<panel.Left+panel.ActualWidth+10){mid=wa.Right-side*safe-12;top=wa.Top+20;}
   Constrain(wa);DrawFrame();
  }
  Rect CurrentArea(){
-  var p=new System.Drawing.Point((int)Math.Round(mid*dpi),(int)Math.Round(top*dpi));
+  return WorkArea(new System.Drawing.Point((int)Math.Round(mid*dpi),(int)Math.Round((top+side*.7)*dpi)));
+ }
+ Rect WorkArea(System.Drawing.Point p){
   var a=Forms.Screen.FromPoint(p).WorkingArea;
   return new Rect(a.Left/dpi,a.Top/dpi,a.Width/dpi,a.Height/dpi);
  }
  void Constrain(Rect wa){
-  side=Limit(side,72,Math.Min(440,Math.Min(wa.Height/1.7,wa.Width/2)));
+  Placement.Constrain(wa,style,ref side,ref mid,ref top);
   T("SizeNote").Text=(int)side+" px";
-  double margin=side*(style==2?.95:.57);
-  mid=Limit(mid,wa.Left+margin+3,wa.Right-margin-3);
-  top=Limit(top,wa.Top+4,wa.Bottom-side*(style==2?1.57:1.44)-5);
  }
  void CreateTray(){
   using(var stream=Asset("appicon"))using(var ico=new System.Drawing.Icon(stream,32,32))appIcon=(System.Drawing.Icon)ico.Clone();
@@ -167,14 +171,15 @@ internal sealed class Pop : IDisposable {
   if(!panel.IsVisible)panel.Show();panel.WindowState=WindowState.Normal;panel.Activate();
  }
  void TestKick(){
-  if(paused)Pause();engine.Kick();
+  if(paused)Pause();last=watch.Elapsed.TotalSeconds;engine.Kick();Schedule();
  }
  internal void Pause(){
   paused=!paused;engine.Reset();
+  audio.SetEnabled(!paused&&mode<2);last=watch.Elapsed.TotalSeconds;
   T("PauseText").Text=paused?"继续":"暂停";
   Find<Shapes.Path>("PauseMark").Data=Geometry.Parse(paused?"M0 0 L10 6 L0 12 Z":"M0 0 H3 V12 H0 Z M7 0 H10 V12 H7 Z");
   if(trayPause!=null)trayPause.Text=paused?"继续弹跳":"暂停弹跳";
-  if(!paused && mode==2)engine.Kick();DrawFrame();UpdateStatus();
+  Schedule();DrawFrame();UpdateStatus();
  }
  void Tabs(Button[] list,int selected){
   for(int i=0;i<list.Length;i++){
@@ -184,14 +189,17 @@ internal sealed class Pop : IDisposable {
   }
  }
  internal void SetMode(int m){
-  mode=m;waitingForce=0;
+  mode=m;
   B("ConnectTab").Visibility=mode==3?Visibility.Visible:Visibility.Collapsed;
   engine.Reset();lastLoud=-10;
   changing=true;
   Tabs(sources,mode); T("SenseName").Text=mode==2?"演示速度":"灵敏度";
   sense.Maximum=mode==2?210:100;sense.Minimum=mode==2?60:0;sense.Value=mode==2?bpm:sensitivity;
   changing=false;SliderText();
-  if(hasStarted){ if(paused)Pause();UpdateStatus();}
+  if(hasStarted){
+   if(paused)Pause();
+   audio.SetEnabled(mode<2);last=watch.Elapsed.TotalSeconds;Schedule();DrawFrame();UpdateStatus();
+  }
  }
  void SliderText(){
   if(tab!=null)tab.Sensitivity=sensitivity;
@@ -208,7 +216,9 @@ internal sealed class Pop : IDisposable {
     mirror.Hide();mirror.Disconnect();
     if(!floating.IsVisible)floating.Show();
   }
-  Constrain(CurrentArea());if(!paused && mode!=3)engine.Kick();DrawFrame();
+  Constrain(CurrentArea());
+  if(!paused && mode!=3){last=watch.Elapsed.TotalSeconds;engine.Kick();}
+  Schedule();DrawFrame();
  }
  void SelectEdge(Button button){
   var windows=Native.EdgeWindows();
@@ -224,7 +234,12 @@ internal sealed class Pop : IDisposable {
   menu.IsOpen=true;
  }
  internal void ConnectVideo(IntPtr target){
-  if(mirror.Connect(target)){SetStyle(2);Notify("正在定位播放器，右键小窗可重新框选");}
+  if(mirror.Connect(target)){
+   if(style==2 && !mirror.Pending){
+    Notify(mirror.Automatic?"已连接当前视频窗口":"已保留手动选区");return;
+   }
+   SetStyle(2);Notify("正在定位播放器，右键小窗可重新框选");
+  }
   else {SetStyle(0);Notify("未能连接视频，请先恢复 Edge 窗口");}
  }
  void AutoCrop(){
@@ -238,7 +253,7 @@ internal sealed class Pop : IDisposable {
   Rect box;
   mirror.Topmost=false;
   try{
-   var owner=panel.IsVisible && panel.WindowState==WindowState.Normal?panel:null;
+   var owner=panel.IsVisible && panel.WindowState==WindowState.Normal?panel:mirror;
    if(!CropPicker.Pick(owner,source,mirror.Pending?Rect.Empty:mirror.Crop,out box))return;
    if(style!=2 || source!=mirror.SourceWindow || title!=Native.Caption(source) ||
       !mirror.CheckSource() || !mirror.Apply(box,false)){
@@ -263,17 +278,23 @@ internal sealed class Pop : IDisposable {
    dragged=true;mid=startLeft+x;top=startTop+y;DrawFrame();
   };
   w.MouseLeftButtonUp+=delegate{
-   if(!grabbed)return;grabbed=false;w.ReleaseMouseCapture();Constrain(CurrentArea());
+   if(!grabbed)return;grabbed=false;w.ReleaseMouseCapture();
+   Constrain(dragged?WorkArea(Forms.Cursor.Position):CurrentArea());
    if(!dragged)TestKick();DrawFrame();
   };
-  w.LostMouseCapture+=delegate{grabbed=false;};
+  w.LostMouseCapture+=delegate{
+   if(!grabbed)return;
+   grabbed=false;Constrain(CurrentArea());DrawFrame();
+  };
   w.MouseWheel+=delegate(object sender,MouseWheelEventArgs e){
-   side=Math.Round(side*Math.Pow(1.09,e.Delta/120.0));Constrain(CurrentArea());
+   Placement.Resize(CurrentArea(),style,Math.Pow(1.09,e.Delta/120.0),ref side,ref mid,ref top);
+   T("SizeNote").Text=(int)side+" px";
    DrawFrame();e.Handled=true;
   };
   w.MouseRightButtonUp+=delegate{
    var cm=new ContextMenu{PlacementTarget=w,Placement=PlacementMode.MousePoint,FontSize=13,FontFamily=panel.FontFamily};
    Add(cm,"打开面板",ShowPanel);Add(cm,paused?"继续弹跳":"暂停弹跳",Pause);
+   if(style!=3)Add(cm,"切换到吐舌团子",delegate{SetStyle(3);});
    if(w==mirror){
     cm.Items.Add(new Separator());
     Add(cm,"框选画面…",AdjustCrop);
@@ -308,43 +329,52 @@ internal sealed class Pop : IDisposable {
  }
  void ReceiveTab(long stamp,double force,double amplitude,double speed,bool active){
   if(disposing || panel.Dispatcher.HasShutdownStarted)return;
-  panel.Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(delegate{
+  panel.Dispatcher.BeginInvoke(DispatcherPriority.Render,new Action(delegate{
     if(disposing)return;
     if(active && !tabLive){
      tabHits=tabDrawn=tabDropped=0;averageLag=0;
      if(mode==3){engine.Reset(); lastLoud=-10;}
     }
     lastPacket=watch.Elapsed.TotalSeconds;tabLive=active;level=amplitude;measured=speed;
-    if(!active){waitingForce=0;if(mode==3)engine.Reset();return;}
+    if(!active){
+     if(mode==3){engine.Reset();lastLoud=-10;DrawFrame();Schedule();UpdateStatus();}
+     return;
+    }
     if(mode!=3 || paused)return;
     if(amplitude>.002)lastLoud=lastPacket;
     if(force>0){
      tabHits++;
-     if(waitingForce>0)tabDropped++;
-     waitingForce=force;triggerStamp=stamp;
+     long lag=Math.Max(0L,TabReceiver.NowMilliseconds()-stamp);
+     if(lag>=180){tabDropped++;return;}
+     // Advance the outgoing pose only up to the actual arrival time. Paint
+     // immediately so the first hit after silence never waits for the idle timer.
+     engine.Step(lastPacket-last,0,sensitivity*.01,false,bpm);
+     last=lastPacket;
+     engine.TabHit(force,measured,lag*.001);tabDrawn++;
+     averageLag+=(lag-averageLag)/tabDrawn;
+     DrawFrame();Schedule();
     }
   }));
  }
+ void Schedule(){
+  bool animate=!paused&&(mode!=3||engine.Animating);
+  // Keep a light video guard even during pause. Beats wake the UI directly.
+  int ms=animate?15:style==2?56:(paused||!tabLive)?250:125;
+  var interval=TimeSpan.FromMilliseconds(ms);
+  if(clock.Interval!=interval)clock.Interval=interval;
+ }
  void Frame(object sender,EventArgs args){
   double t=watch.Elapsed.TotalSeconds,dt=t-last;last=t;
-  if(tabLive && t-lastPacket>1.35){tabLive=false;measured=level=waitingForce=0;if(mode==3)engine.Reset();}
+  if(tabLive && t-lastPacket>1.35){tabLive=false;measured=level=0;if(mode==3)engine.Reset();}
   double peak=mode==1?audio.MixPeak:mode==0?audio.EdgePeak:0;
   if(peak>.001)lastLoud=t;
   if(!paused)engine.Step(dt,peak,sensitivity*.01,mode==2,bpm);
-  if(waitingForce>0){
-   long lag=Math.Max(0L,TabReceiver.NowMilliseconds()-triggerStamp);
-   if(mode==3 && tabLive && !paused && lag<180){
-    engine.TabHit(waitingForce,measured,lag*.001);tabDrawn++;
-    averageLag+=(lag-averageLag)/tabDrawn;
-   }else tabDropped++;
-   waitingForce=0;
-  }
   if(t-lastCheck>.42){
    lastCheck=t;
    if(style==2&&!mirror.CheckSource()){SetStyle(0);Notify("Edge 已关闭或最小化，已恢复白块");}
   }
   if(t-lastUi>.12 && panel.IsVisible && panel.WindowState!=WindowState.Minimized){UpdateStatus();lastUi=t;}
-  DrawFrame();
+  DrawFrame();Schedule();
  }
  void UpdateStatus(){
   double t=watch.Elapsed.TotalSeconds;
@@ -367,18 +397,22 @@ internal sealed class Pop : IDisposable {
   T("TapTip").Text=mode==3&&tabLive?tabDrawn+" / "+tabHits+" 拍":"点击试弹";
   Find<Shapes.Ellipse>("Lamp").Fill=color;
   T("Footer").Foreground=t<notifyUntil?amber:Paint.Muted;
-  T("Footer").Text=t<notifyUntil?notice:mode==3 && tabLive && tabDrawn>0?
-    "拍点送达至动画更新平均 "+Math.Round(averageLag)+" ms    ·    丢弃 "+tabDropped+" 拍":
-    "拖动小窗移位    ·    滚轮缩放    ·    双击小窗返回面板";
+  string footer="拖动小窗移位    ·    滚轮缩放    ·    双击小窗返回面板";
+  if(mode==3 && tabLive && tabHits>0){
+   footer=tabDrawn>0?"识别拍点至动画更新平均 "+Math.Round(averageLag)+" ms    ·    丢弃 "+tabDropped+" 拍":
+    "收到的拍点已过期，等待新拍点";
+  }
+  T("Footer").Text=t<notifyUntil?notice:footer;
  }
  internal void DrawFrame(){
   if(!hasStarted)return;
   double m=engine.Motion*strength.Value*.01;
-  if(panel.IsVisible&&panel.WindowState!=WindowState.Minimized)preview.Frame(style,m,engine.Pulse,mode==3&&!paused?level:engine.Level);
+  double velocity=engine.Velocity*strength.Value*.01;
+  if(panel.IsVisible&&panel.WindowState!=WindowState.Minimized)preview.Frame(style,m,engine.Pulse,mode==3&&!paused?level:engine.Level,velocity);
   if(style==2){
    if(!mirror.Frame(mid,top,side,m)){SetStyle(0);Notify("视频已断开，已恢复白块");}
   }else{
-   floating.Place(mid,top,side);floating.DrawBox.Frame(style,m,0,0);
+   floating.Place(mid,top,side);floating.DrawBox.Frame(style,m,0,0,velocity);
   }
  }
  public void Dispose(){
@@ -402,6 +436,9 @@ internal static class Start {
     try{
      p=new Pop(false);
      if(Array.IndexOf(args,"--connect")>=0) p.OpenTab();
+     else if(Array.IndexOf(args,"--demo")>=0){
+      p.SetStyle(3);p.SetMode(2);p.sense.Value=130;
+     }
      var reg=ThreadPool.RegisterWaitForSingleObject(show,delegate{app.Dispatcher.BeginInvoke(new Action(p.ShowPanel));},null,Timeout.Infinite,false);
      app.Exit+=delegate{reg.Unregister(null);p.Dispose();};
      app.Run();

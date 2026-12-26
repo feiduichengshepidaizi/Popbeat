@@ -18,7 +18,6 @@ internal static class Native {
  [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr h);
  [DllImport("user32.dll")] internal static extern bool IsWindow(IntPtr h);
  [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr h);
- [DllImport("user32.dll")] internal static extern bool GetWindowRect(IntPtr h,out Bounds b);
  internal static string Caption(IntPtr hwnd){
   var b=new StringBuilder(512);return GetWindowText(hwnd,b,b.Capacity)>0 ? b.ToString() : "";
  }
@@ -32,16 +31,13 @@ internal static class Native {
  [DllImport("dwmapi.dll")] internal static extern int DwmQueryThumbnailSourceSize(IntPtr t,out Dim s);
  [DllImport("dwmapi.dll")] internal static extern int DwmUpdateThumbnailProperties(IntPtr t,ref ThumbOptions opts);
  [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int item,out int val,int bytes);
- [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h,int item,out Bounds val,int bytes);
  // The uncropped DWM preview omits invisible borders. Explicit rcSource
  // coordinates include them on maximized Edge windows.
  internal static Bounds SourceOffset(IntPtr target,Dim size){
-  Bounds w,f;
-  if(!GetWindowRect(target,out w))return new Bounds();
-  int x=(w.x2-w.x1-size.w)/2,y=(w.y2-w.y1-size.h)/2;
-  if((x!=0||y!=0) && DwmGetWindowAttribute(target,9,out f,16)==0 &&
-      f.x2-f.x1==size.w && f.y2-f.y1==size.h){x=f.x1-w.x1;y=f.y1-w.y1;}
-  return new Bounds{x1=x,y1=y};
+  var frame=PlayerLocator.ThumbnailSource(target,size.w,size.h);
+  if(frame.IsEmpty)return new Bounds();
+  int x=(int)Math.Round(frame.X),y=(int)Math.Round(frame.Y);
+  return new Bounds{x1=x,y1=y,x2=x+size.w,y2=y+size.h};
  }
  [StructLayout(LayoutKind.Sequential)] internal struct Dim {public int w,h;}
  [StructLayout(LayoutKind.Sequential)] internal struct Bounds {public int x1,y1,x2,y2;}
@@ -82,7 +78,8 @@ internal sealed class MirrorWindow : Window {
  Native.Dim pixels;
  Native.Bounds region;
  string page="";
- bool running;
+ readonly Func<IntPtr,int,int,Rect> locate;
+ bool running,rescan;
  long lastScan,lastGuard;
  int generation;
  TextBlock message;
@@ -91,7 +88,9 @@ internal sealed class MirrorWindow : Window {
  public double BrowserRatio{get{return pixels.h>0?(double)pixels.w/pixels.h:1;}}
  public double Ratio {get;private set;}
  double lastX=-1,lastY=-1,lastWidth=-1,lastHeight=-1;
- public MirrorWindow(){
+ public MirrorWindow():this(PlayerLocator.Locate){}
+ internal MirrorWindow(Func<IntPtr,int,int,Rect> locator){
+  locate=locator;
   WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowActivated=false;ShowInTaskbar=false;Topmost=true;
   Background=Paint.Black;Cursor=System.Windows.Input.Cursors.SizeAll;Title="弹一下 · 视频小窗";
   message=new TextBlock{Text="等待视频画面",FontFamily=new FontFamily("Microsoft YaHei UI"),FontSize=13,
@@ -106,10 +105,13 @@ internal sealed class MirrorWindow : Window {
  }
  public void Disconnect(){
   if(thumb!=IntPtr.Zero)Native.DwmUnregisterThumbnail(thumb);
-  thumb=source=IntPtr.Zero;lastWidth=-1;generation++;running=false;
+  thumb=source=IntPtr.Zero;lastWidth=-1;generation++;rescan=false;
   Pending=true;Automatic=false;Crop=Rect.Empty;reported=false;pixels=new Native.Dim();Ratio=16.0/9;
  }
  public bool Connect(IntPtr target){
+  // A redundant click must not discard a valid manual crop. A new tab or
+  // changed size in the same browser window can still be selected afresh.
+  if(target==source && thumb!=IntPtr.Zero && SyncSource(false) && !Pending)return true;
   var handle=new WindowInteropHelper(this).EnsureHandle();
   Disconnect();
   if(Native.DwmRegisterThumbnail(handle,target,out thumb)!=0){thumb=IntPtr.Zero;return false;}
@@ -118,7 +120,11 @@ internal sealed class MirrorWindow : Window {
   if(!CheckSource()){Disconnect();return false;}
   return true;
  }
- public bool CheckSource(){
+ public bool CheckSource(){return SyncSource(true);}
+ // Size and title are cheap to guard between the slower UIA scans. A resize
+ // invalidates the old crop even if the selected tab's title never changes.
+ bool SyncSource(bool scan){
+  lastGuard=Stopwatch.GetTimestamp();
   Native.Dim d;
   if(thumb==IntPtr.Zero||!Native.IsWindow(source)||!Native.IsWindowVisible(source)||Native.IsIconic(source)||
      Native.DwmQueryThumbnailSourceSize(thumb,out d)!=0||d.h<1||d.w<1)return false;
@@ -126,11 +132,11 @@ internal sealed class MirrorWindow : Window {
   pixels=d;
   if(changed){
    Blank(Automatic?"正在识别视频…":"画面尺寸已变，请重新框选");
-   generation++;running=false;lastScan=0;
+   generation++;lastScan=0;
    if(!Automatic)Crop=Rect.Empty;
   }
   Guard();
-  if(Automatic)Detect();
+  if(scan && Automatic)Detect();
   return true;
  }
  void Guard(){
@@ -141,7 +147,7 @@ internal sealed class MirrorWindow : Window {
    return;
   }
   Blank(Automatic?"请切回视频页":"请切回视频页或重新框选");
-  if(Automatic && page!=now){page=now;generation++;running=false;lastScan=0;}
+  if(Automatic && page!=now){page=now;generation++;lastScan=0;}
  }
  void Blank(string text){
   message.Text=text;
@@ -153,20 +159,27 @@ internal sealed class MirrorWindow : Window {
  internal void Detect(bool force=false) {
   if(source==IntPtr.Zero)return;
   if(force){
-   Blank("正在识别视频…");generation++;running=false;Automatic=true;
+   Blank("正在识别视频…");generation++;Automatic=true;
    page=Native.Caption(source);reported=false;lastScan=0;
   }
   long stamp=Stopwatch.GetTimestamp();
-  if(running || !Automatic || (stamp-lastScan)<Stopwatch.Frequency*.32)return;
-  lastScan=stamp;running=true;
+  if(!Automatic || page.Length==0)return;
+  // A generation invalidates a result, never the busy flag. Repeated requests
+  // for different windows or sizes share a single follow-up scan.
+  if(running){if(lastScan==0)rescan=true;return;}
+  if(lastScan!=0 && (stamp-lastScan)<Stopwatch.Frequency*.32)return;
+  lastScan=stamp;running=true;rescan=false;
   var target=source;int version=generation;string title=page;var size=pixels;
   Task.Run(delegate{
-   Rect box=PlayerLocator.Locate(target,size.w,size.h);
+   Rect box=locate(target,size.w,size.h);
    if(Dispatcher.HasShutdownStarted)return;
    Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(delegate{
-    if(version!=generation||target!=source)return;
     running=false;
-    if(title!=Native.Caption(source)||!Automatic)return;
+    if(!Automatic||!SyncSource(false))return;
+    if(version!=generation||target!=source||title!=page){
+     if(rescan)Detect();
+     return;
+    }
     if(box.IsEmpty||!Apply(box,true)){
      Blank("未找到视频，右键框选");
      if(!reported){reported=true;var handler=Missing;if(handler!=null)handler();}
@@ -186,8 +199,9 @@ internal sealed class MirrorWindow : Window {
     y2=Math.Min(pixels.h,(int)Math.Round(r.Bottom*pixels.h)-inset)};
   if(b.x2-b.x1<24 || b.y2-b.y1<16)return false;
   var offset=Native.SourceOffset(source,pixels);
+  if(offset.x2<=offset.x1||offset.y2<=offset.y1)return false;
   b.x1+=offset.x1;b.x2+=offset.x1;b.y1+=offset.y1;b.y2+=offset.y1;
-  if(!auto){generation++;running=false;page=Native.Caption(source);}
+  if(!auto){generation++;rescan=false;page=Native.Caption(source);}
   Automatic=auto;reported=true;
   if(!Pending&&r==Crop&&b.Equals(region))return true;
   region=b;Crop=r;Pending=false;lastWidth=-1;
@@ -208,7 +222,7 @@ internal sealed class MirrorWindow : Window {
  public bool Frame(double mid,double top,double side,double motion) {
   if(thumb==IntPtr.Zero||Ratio<=0)return false;
   long stamp=Stopwatch.GetTimestamp();
-  if(stamp-lastGuard>Stopwatch.Frequency*.055){lastGuard=stamp;Guard();}
+  if(stamp-lastGuard>Stopwatch.Frequency*.055 && !SyncSource(false))return false;
   double nominal=side*Math.Min(1.68,1.18*Ratio);
   double w=Math.Max(48,Math.Round(nominal*Jelly.Wide(motion)));
   double h=Math.Max(32,Math.Round(nominal/Ratio*Jelly.Tall(motion)));

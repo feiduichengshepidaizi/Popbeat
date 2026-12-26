@@ -17,6 +17,18 @@ internal static class PlayerLocator {
  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
  [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 
+ static IntPtr EnterPhysicalPixels(){
+  try {
+   IntPtr old=SetThreadDpiAwarenessContext(new IntPtr(-4));
+   return old!=IntPtr.Zero?old:SetThreadDpiAwarenessContext(new IntPtr(-3));
+  }catch(EntryPointNotFoundException){return IntPtr.Zero;}
+ }
+ static Rect VisibleFrame(IntPtr hwnd){
+  Box b;
+  return DwmGetWindowAttribute(hwnd,9,out b,16)==0 && b.R>b.L && b.B>b.T?
+   new Rect(b.L,b.T,b.R-b.L,b.B-b.T):Rect.Empty;
+ }
+
  static readonly string[] KnownNames={
   "哔哩哔哩播放器","哔哩哔哩视频播放器","哔哩哔哩 HTML5 播放器","哔哩哔哩 HTML5 视频播放器",
   "bilibili播放器","bilibili 视频播放器","视频播放器","影片播放器","Video player","Video Player"
@@ -106,6 +118,7 @@ internal static class PlayerLocator {
  }
 
  internal static Rect ThumbnailFrame(Rect window,Rect visible,int width,int height){
+  if(window.IsEmpty||width<=0||height<=0)return Rect.Empty;
   if(window.Width==width && window.Height==height)return window;
   if(visible.Width==width && visible.Height==height)return visible;
   // A maximized Chromium window includes invisible resize handles in
@@ -114,11 +127,24 @@ internal static class PlayerLocator {
   if(dx<0||dy<0||dx>64||dy>64)return Rect.Empty;
   return new Rect(window.X+dx/2,window.Y+dy/2,width,height);
  }
+ // Query both rectangles in physical pixels, just like the UIA worker. Never
+ // change the WPF thread's DPI context across layout or dispatcher callbacks.
+ internal static Rect ThumbnailSource(IntPtr hwnd,int width,int height){
+  var old=EnterPhysicalPixels();
+  try{
+   var window=WindowBounds(hwnd);
+   if(window.IsEmpty)return Rect.Empty;
+   var frame=ThumbnailFrame(window,VisibleFrame(hwnd),width,height);
+   if(frame.IsEmpty)return Rect.Empty;
+   frame.Offset(-window.X,-window.Y);
+   return frame;
+  }finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}
+ }
  internal static Rect Locate(IntPtr hwnd,int width,int height) {
   IntPtr old=IntPtr.Zero;
   try{
    // UIA rectangles are in physical screen pixels even for scaled monitors.
-   try{old=SetThreadDpiAwarenessContext(new IntPtr(-4));}catch(EntryPointNotFoundException){}
+   old=EnterPhysicalPixels();
    Rect frame=WindowBounds(hwnd);
    if(frame.IsEmpty)return Rect.Empty;
    var root=AutomationElement.FromHandle(hwnd);
@@ -148,11 +174,7 @@ internal static class PlayerLocator {
     if(image.IsEmpty)image=VideoInGroup(group,wrapper,page);
    }
    if(image.IsEmpty || !Same(frame,WindowBounds(hwnd)) || !Same(page,VisibleBounds(document)))return Rect.Empty;
-   Box b;
-   Rect visible=Rect.Empty;
-   if(DwmGetWindowAttribute(hwnd,9,out b,16)==0 && b.R>b.L && b.B>b.T)
-    visible=new Rect(b.L,b.T,b.R-b.L,b.B-b.T);
-   return Normalize(ThumbnailFrame(frame,visible,width,height),page,image);
+   return Normalize(ThumbnailFrame(frame,VisibleFrame(hwnd),width,height),page,image);
   }catch(Exception){return Rect.Empty;}
   finally{if(old!=IntPtr.Zero)SetThreadDpiAwarenessContext(old);}
  }

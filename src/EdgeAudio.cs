@@ -16,20 +16,34 @@ namespace Popbeat
         public volatile string Error = "";
 
         private readonly Thread worker;
+        private readonly object gate = new object();
+        private volatile bool enabled;
         private volatile bool stopping;
         private readonly List<IAudioMeterInformation> edge = new List<IAudioMeterInformation>();
         private readonly List<IAudioMeterInformation> outputs = new List<IAudioMeterInformation>();
 
-        public EdgeAudio()
+        public EdgeAudio(bool active = true)
         {
+            enabled = active;
             worker = new Thread(Poll) { Name = "Popbeat.CoreAudio", IsBackground = true };
             worker.SetApartmentState(ApartmentState.MTA);
             worker.Start();
         }
 
+        internal bool Enabled { get { return enabled; } }
+        internal void SetEnabled(bool value)
+        {
+            lock (gate)
+            {
+                if (enabled == value || stopping) return;
+                enabled = value;
+                if (!value) Reset();
+                Monitor.Pulse(gate);
+            }
+        }
         public void Dispose()
         {
-            stopping = true;
+            lock (gate) { stopping = true; Monitor.Pulse(gate); }
             // Never block the UI indefinitely if a driver is unresponsive.
             worker.Join(500);
         }
@@ -41,6 +55,16 @@ namespace Popbeat
             long nextScan = 0;
             while (!stopping)
             {
+                // Tab audio comes from the browser. Keep the system meters asleep
+                // in that mode, during the silent demo and when paused.
+                if (!enabled)
+                {
+                    ClearMeters();
+                    Reset();
+                    nextScan = 0;
+                    lock (gate) while (!enabled && !stopping) Monitor.Wait(gate);
+                    continue;
+                }
                 try
                 {
                     if (clock.ElapsedMilliseconds >= nextScan)
@@ -49,6 +73,7 @@ namespace Popbeat
                         Scan();
                         nextScan = clock.ElapsedMilliseconds + (edge.Count == 0 ? 450 : 1200);
                     }
+                    if (stopping || !enabled) continue;
                     EdgePeak = Maximum(edge);
                     MixPeak = Maximum(outputs);
                     EdgeSessions = edge.Count;
@@ -62,7 +87,7 @@ namespace Popbeat
                     Error = "正在重连音频设备";
                     nextScan = clock.ElapsedMilliseconds + 700;
                 }
-                Thread.Sleep(Ready ? 10 : 60);
+                lock (gate) if (enabled && !stopping) Monitor.Wait(gate, Ready ? 10 : 60);
             }
             ClearMeters();
             Reset();

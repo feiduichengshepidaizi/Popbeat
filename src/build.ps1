@@ -10,6 +10,7 @@ try {
       "/r:$framework\WPF\WindowsBase.dll","/r:System.Windows.Forms.dll","/r:System.Drawing.dll",
       "/r:$framework\WPF\UIAutomationClient.dll","/r:$framework\WPF\UIAutomationTypes.dll")
     $argList+="/resource:Guide.xaml,Guide.xaml"
+    $argList+="/resource:Blep.png,Blep.png"
     $argList+=@("/resource:tab.html,tab.html","/resource:tab.js,tab.js","/resource:..\addon\meter.js,meter.js")
     $worklet=Join-Path $PSScriptRoot ("meter-"+[guid]::NewGuid().ToString('N')+".tmp")
     [IO.File]::WriteAllText($worklet,([IO.File]::ReadAllText((Resolve-Path '..\addon\meter.js'))+"`n"+[IO.File]::ReadAllText((Resolve-Path 'pulse.js'))),[Text.UTF8Encoding]::new($false))

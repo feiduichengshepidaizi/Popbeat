@@ -1,6 +1,7 @@
 using System;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using System.Windows.Media.Effects;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -20,15 +21,45 @@ internal sealed class Jelly : FrameworkElement {
  static readonly Geometry smile=FrozenGeometry("M-9 4 C-7 13 7 13 9 4");
  static readonly Geometry star=FrozenGeometry("M0 -1 C0 -.34 .27 -.08 .85 0 C.27 .09 0 .32 0 1 C0 .34 -.26 .1 -.85 0 C-.24 -.07 0 -.34 0 -1 Z");
  static readonly Pen grin=Paint.Stroke(Paint.Black,3.4);
+ static readonly Drawing dots=DrawGrid();
+ static Drawing DrawGrid(){
+  var drawing=new DrawingGroup();
+  using(var d=drawing.Open()){
+   for(int i=-10;i<=10;i++)for(int j=-4;j<=4;j++){
+    if((j< -2&&i< -2)||(j>2&&i>4)||(j<-2&&i>5))continue;
+    d.DrawEllipse(grid,null,new Point(16*i,16*j),1,1);
+   }
+  }
+  drawing.Freeze();return drawing;
+ }
  static Brush Gradient(string a,string b) {var p=new LinearGradientBrush((Color)ColorConverter.ConvertFromString(a),(Color)ColorConverter.ConvertFromString(b),88); p.Freeze();return p;}
  static Geometry FrozenGeometry(string data) {var g=Geometry.Parse(data);g.Freeze();return g;}
- double motion,pulse,level;
+ double motion,pulse,level,velocity;
+ internal readonly Lazy<Character> Rig;
+ Viewport3DVisual view;
+ protected override int VisualChildrenCount {get{return skin==3 && view!=null?1:0;}}
+ protected override Visual GetVisualChild(int index){
+  if(index==0&&skin==3&&view!=null)return view;
+  throw new ArgumentOutOfRangeException("index");
+ }
  int skin;
  readonly bool preview;
- public Jelly(bool isPreview) {preview=isPreview;IsHitTestVisible=!isPreview; }
- public void Frame(int style, double m, double p, double l) {
-  if(skin==style && Math.Abs(motion-m)<.0004 && (!preview || (Math.Abs(pulse-p)<.007 && Math.Abs(level-l)<.007)))return;
-  skin=style;motion=m;pulse=p;level=l;InvalidateVisual();
+ public Jelly(bool isPreview,Lazy<Character> rig=null) {
+  Rig=rig??new Lazy<Character>(()=>new Character());
+  preview=isPreview;IsHitTestVisible=!isPreview;
+ }
+ public void Frame(int style, double m, double p, double l,double speed=0) {
+  if(skin==style && Math.Abs(motion-m)<.0004 && (style!=3 || Math.Abs(velocity-speed)<.02)
+   && (!preview || (Math.Abs(pulse-p)<.007 && Math.Abs(level-l)<.007)))return;
+  if(skin!=style){
+   if(skin==3)RemoveVisualChild(view);
+   skin=style;
+   if(skin==3){
+    if(view==null)view=Rig.Value.CreateView();
+    AddVisualChild(view);
+   }
+  }
+  motion=m;pulse=p;level=l;velocity=speed;InvalidateVisual();
  }
  internal static double Wide(double motion) {return 1-.078*motion;}
  internal static double Tall(double motion) {return 1+.235*motion;}
@@ -43,12 +74,15 @@ internal sealed class Jelly : FrameworkElement {
   double baseWidth=preview?(skin==2?145:81):w/1.26;
   double bw=baseWidth*Wide(motion), bh=baseWidth*(skin==2?.57:1.081)*Tall(motion);
   double x=mid-bw/2;
+  if(skin==3){
+   double height=preview?103:baseWidth*1.036;
+   double ground=preview?151:10+baseWidth*Placement.Ground;
+   Rig.Value.Pose(view,mid,ground,height,motion,velocity);
+   bw=height*(.94-.11*motion);bh=height*(1+(motion<0?.348:.225)*motion);y=ground-bh;
+  }
   if(preview) {
-   for(int i=-10;i<=10;i++)for(int j=-4;j<=4;j++){
-    if((j< -2&&i< -2)||(j>2&&i>4)||(j<-2&&i>5))continue;
-    d.DrawEllipse(grid,null,new Point(mid+16*i,h*.5+16*j),1.0,1.0);
-   }
-   d.DrawEllipse(glass,null,new Point(mid,151),bw*.48+motion*9,3.4+motion*.7);
+   d.PushTransform(new TranslateTransform(mid,h*.5));d.DrawDrawing(dots);d.Pop();
+   d.DrawEllipse(glass,null,new Point(mid,151),skin==3?37-motion*6:bw*.48+motion*9,skin==3?3.7-motion:3.4+motion*.7);
    Spark(d,mid-101,81+4*motion,6.5+pulse*2.4,Paint.Lime);
    Spark(d,mid+94,54-3*motion,9+2*pulse,Paint.Lime);
    Spark(d,mid+108,67-motion*3,3.6,trail);
@@ -66,6 +100,7 @@ internal sealed class Jelly : FrameworkElement {
     d.DrawRoundedRectangle(i/14.0<magnitude ? Paint.Lime:dim,null,new Rect(x2,21-amp/2,2.3,amp),1,1);
    }
   }
+  if(skin==3)return;
   double r=baseWidth*(skin==1?.28:.052);
   if(preview)d.DrawRoundedRectangle(glass,null,new Rect(x,y+4,bw,bh),r,r);
   d.DrawRoundedRectangle(skin==1?faceFill:skin==2?monitor:whiteFill,skin==2?slim:bright,new Rect(x,y,bw,bh),r,r);
@@ -86,12 +121,14 @@ internal sealed class Jelly : FrameworkElement {
  static readonly Geometry play=FrozenGeometry("M -5 -10 L9 -1 L-5 8 Z");
 }
 internal class Floater : Window {
- public readonly Jelly DrawBox=new Jelly(false);
+ public readonly Jelly DrawBox;
+ double lastMid=double.NaN,lastTop,lastSide;
  protected override void OnSourceInitialized(EventArgs e){
   base.OnSourceInitialized(e);var h=new WindowInteropHelper(this).Handle;
   Native.SetWindowLong(h,-20,Native.GetWindowLong(h,-20) | 0x80 | 0x08000000);
  }
- internal Floater(){
+ internal Floater(Lazy<Character> rig=null){
+  DrawBox=new Jelly(false,rig);
   Title="弹一下 · 桌面小窗"; ResizeMode=ResizeMode.NoResize;WindowStyle=WindowStyle.None;
   ShowInTaskbar=false;ShowActivated=false;Topmost=true;AllowsTransparency=true;
   Background=Brushes.Transparent;Content=DrawBox;Cursor=Cursors.SizeAll;
@@ -99,6 +136,8 @@ internal class Floater : Window {
   WindowStartupLocation=WindowStartupLocation.Manual;
  }
  public void Place(double mid,double top,double side){
+  if(mid==lastMid && top==lastTop && side==lastSide)return;
+  lastMid=mid;lastTop=top;lastSide=side;
   Width=side*1.26; Height=side*1.44+28;Left=mid-Width*.5;Top=top-10;
  }
 }

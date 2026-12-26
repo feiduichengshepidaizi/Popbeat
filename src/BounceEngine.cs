@@ -13,6 +13,8 @@ namespace Popbeat
 
         public double Pulse { get; private set; }
         public double Motion { get; private set; }
+        internal double Velocity { get { return velocity; } }
+        internal bool Animating { get { return age < 1.97 * period; } }
         public double Level { get; private set; }
 
         public BounceEngine() { Reset(); }
